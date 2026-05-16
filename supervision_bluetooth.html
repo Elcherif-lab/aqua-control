@@ -1,0 +1,1016 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Supervision — Contrôle T° & Eau</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=Rajdhani:wght@300;400;500;600;700&display=swap');
+
+:root {
+  --bg:        #080c14;
+  --surface:   #0d1420;
+  --card:      #111a2e;
+  --border:    #1a2a4a;
+  --blue:      #00aaff;
+  --cyan:      #00e5ff;
+  --green:     #00ff88;
+  --orange:    #ff6b00;
+  --red:       #ff2244;
+  --yellow:    #ffcc00;
+  --purple:    #aa44ff;
+  --text:      #c8dff8;
+  --text-dim:  #4a6080;
+  --glow-blue: 0 0 20px rgba(0,170,255,0.4);
+  --glow-green:0 0 20px rgba(0,255,136,0.4);
+  --glow-red:  0 0 20px rgba(255,34,68,0.4);
+  --glow-ora:  0 0 20px rgba(255,107,0,0.4);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Rajdhani', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Animated background grid */
+body::before {
+  content:'';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(0,170,255,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,170,255,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.app { position: relative; z-index: 1; max-width: 480px; margin: 0 auto; padding: 0 0 80px; }
+
+/* ── HEADER ── */
+.header {
+  background: linear-gradient(180deg, #0d1a30 0%, transparent 100%);
+  padding: 20px 16px 12px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--border);
+}
+.header-top { display:flex; justify-content:space-between; align-items:center; }
+.app-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: var(--cyan);
+  text-shadow: 0 0 10px rgba(0,229,255,0.5);
+}
+.app-sub { font-size: 11px; color: var(--text-dim); letter-spacing: 1px; margin-top: 2px; }
+
+/* BT Status */
+.bt-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  padding: 6px 12px;
+  border-radius: 20px;
+  border: 1px solid;
+  cursor: pointer;
+  transition: all 0.3s;
+  user-select: none;
+}
+.bt-status.disconnected {
+  border-color: var(--red);
+  color: var(--red);
+  background: rgba(255,34,68,0.08);
+}
+.bt-status.connected {
+  border-color: var(--green);
+  color: var(--green);
+  background: rgba(0,255,136,0.08);
+  box-shadow: var(--glow-green);
+}
+.bt-dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.bt-dot.pulse { animation: pulse-dot 1.2s ease-in-out infinite; }
+@keyframes pulse-dot {
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:0.4;transform:scale(0.7)}
+}
+
+/* ── TEMPÉRATURE HERO ── */
+.temp-hero {
+  margin: 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 24px;
+  position: relative;
+  overflow: hidden;
+  text-align: center;
+}
+.temp-hero::before {
+  content:'';
+  position: absolute;
+  top: -40px; left: 50%;
+  transform: translateX(-50%);
+  width: 200px; height: 200px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,170,255,0.08) 0%, transparent 70%);
+  pointer-events: none;
+}
+.temp-label {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+.temp-value {
+  font-family: 'Orbitron', monospace;
+  font-size: clamp(52px, 18vw, 80px);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--cyan);
+  text-shadow: 0 0 30px rgba(0,229,255,0.5);
+  transition: color 0.5s, text-shadow 0.5s;
+}
+.temp-value.hot   { color: var(--orange); text-shadow: 0 0 30px rgba(255,107,0,0.5); }
+.temp-value.ok    { color: var(--green);  text-shadow: 0 0 30px rgba(0,255,136,0.5); }
+.temp-unit {
+  font-family: 'Orbitron', monospace;
+  font-size: 20px;
+  color: var(--text-dim);
+  vertical-align: super;
+}
+.temp-consigne {
+  margin-top: 10px;
+  font-size: 13px;
+  color: var(--text-dim);
+  letter-spacing: 1px;
+}
+.consigne-val { color: var(--yellow); font-weight: 600; }
+
+/* Barre thermomètre */
+.thermo-bar {
+  margin: 14px 0 4px;
+  height: 6px;
+  background: var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.thermo-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.8s ease, background 0.5s;
+  background: linear-gradient(90deg, var(--blue), var(--cyan));
+}
+
+/* ── GRILLE ÉTATS ── */
+.states-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0 16px 16px;
+}
+
+.state-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 12px;
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+.state-card.active-green { border-color: var(--green); box-shadow: var(--glow-green); }
+.state-card.active-orange{ border-color: var(--orange); box-shadow: var(--glow-ora); }
+.state-card.active-blue  { border-color: var(--blue);  box-shadow: var(--glow-blue); }
+.state-card.active-red   { border-color: var(--red);   box-shadow: var(--glow-red);  }
+
+.state-icon { font-size: 22px; margin-bottom: 6px; }
+.state-name {
+  font-family: 'Orbitron', monospace;
+  font-size: 9px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+}
+.state-val {
+  font-family: 'Orbitron', monospace;
+  font-size: 14px;
+  font-weight: 700;
+  margin-top: 4px;
+  transition: color 0.3s;
+}
+.state-badge {
+  position: absolute;
+  top: 10px; right: 10px;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--text-dim);
+  transition: background 0.3s, box-shadow 0.3s;
+}
+.state-badge.on-green { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse-dot 1.5s infinite; }
+.state-badge.on-orange{ background: var(--orange); box-shadow: 0 0 8px var(--orange); animation: pulse-dot 1.5s infinite; }
+.state-badge.on-blue  { background: var(--blue);  box-shadow: 0 0 8px var(--blue);  animation: pulse-dot 1.5s infinite; }
+
+/* ── COMMANDES ── */
+.section-title {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  letter-spacing: 3px;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  margin: 0 16px 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cmd-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0 16px 16px;
+}
+
+.cmd-btn {
+  padding: 16px 10px;
+  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  background: var(--card);
+  color: var(--text);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.2s;
+  user-select: none;
+  -webkit-user-select: none;
+  text-align: center;
+}
+.cmd-btn:active { transform: scale(0.95); }
+.cmd-btn .btn-icon { font-size: 20px; }
+.cmd-btn.btn-on  { border-color: var(--green);  color: var(--green);  background: rgba(0,255,136,0.06); }
+.cmd-btn.btn-off { border-color: var(--red);    color: var(--red);    background: rgba(255,34,68,0.06);  }
+.cmd-btn.btn-open{ border-color: var(--blue);   color: var(--blue);   background: rgba(0,170,255,0.06); }
+.cmd-btn.btn-close{border-color: var(--orange); color: var(--orange); background: rgba(255,107,0,0.06); }
+
+/* ── GRAPHIQUE TEMPÉRATURE ── */
+.chart-wrap {
+  margin: 0 16px 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+.chart-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; }
+.chart-title { font-family:'Orbitron',monospace; font-size:10px; letter-spacing:2px; color:var(--text-dim); }
+.chart-legend { font-size:11px; color:var(--text-dim); }
+
+canvas#tempChart { width:100% !important; display:block; }
+
+/* ── LOG SERIAL ── */
+.log-wrap {
+  margin: 0 16px 16px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+}
+.log-box {
+  background: #050a10;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 10px;
+  height: 120px;
+  overflow-y: auto;
+  font-family: 'Orbitron', monospace;
+  font-size: 9px;
+  line-height: 1.8;
+  color: var(--green);
+}
+.log-box::-webkit-scrollbar { width: 4px; }
+.log-box::-webkit-scrollbar-track { background: transparent; }
+.log-box::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+.log-entry { margin: 0; }
+.log-entry.err { color: var(--red); }
+.log-entry.cmd { color: var(--yellow); }
+.log-entry.info{ color: var(--cyan); }
+
+/* ── SAISIE COMMANDE MANUELLE ── */
+.manual-input {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.manual-input input {
+  flex: 1;
+  background: #050a10;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 12px;
+  color: var(--green);
+  font-family: 'Orbitron', monospace;
+  font-size: 11px;
+  outline: none;
+}
+.manual-input input:focus { border-color: var(--cyan); }
+.manual-input button {
+  padding: 8px 14px;
+  background: rgba(0,170,255,0.1);
+  border: 1px solid var(--blue);
+  border-radius: 6px;
+  color: var(--blue);
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.manual-input button:active { background: rgba(0,170,255,0.2); }
+
+/* ── ALERTE ── */
+.alert-banner {
+  margin: 0 16px 12px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  display: none;
+  align-items: center;
+  gap: 10px;
+  animation: slide-in 0.3s ease;
+}
+.alert-banner.show { display: flex; }
+.alert-banner.warn { background: rgba(255,204,0,0.12); border: 1px solid var(--yellow); color: var(--yellow); }
+.alert-banner.danger { background: rgba(255,34,68,0.12); border: 1px solid var(--red); color: var(--red); }
+@keyframes slide-in { from{transform:translateY(-10px);opacity:0} to{transform:none;opacity:1} }
+
+/* ── BOTTOM NAV ── */
+.bottom-nav {
+  position: fixed;
+  bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 100%; max-width: 480px;
+  background: rgba(8,12,20,0.95);
+  backdrop-filter: blur(10px);
+  border-top: 1px solid var(--border);
+  display: flex;
+  z-index: 100;
+}
+.nav-tab {
+  flex: 1;
+  padding: 10px 4px 14px;
+  text-align: center;
+  cursor: pointer;
+  border: none;
+  background: none;
+  color: var(--text-dim);
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 10px;
+  letter-spacing: 1px;
+  transition: color 0.2s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.nav-tab .nav-icon { font-size: 18px; }
+.nav-tab.active { color: var(--cyan); }
+.nav-tab.active .nav-icon { filter: drop-shadow(0 0 4px var(--cyan)); }
+
+/* ── PAGES ── */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ── DEMO MODE ── */
+.demo-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  background: rgba(255,204,0,0.1);
+  border: 1px solid var(--yellow);
+  border-radius: 10px;
+  font-size: 9px;
+  color: var(--yellow);
+  font-family: 'Orbitron', monospace;
+  letter-spacing: 1px;
+  margin-left: 8px;
+}
+
+/* Settings page */
+.settings-item {
+  margin: 0 16px 12px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px;
+}
+.settings-label {
+  font-family: 'Orbitron', monospace;
+  font-size: 10px;
+  letter-spacing: 2px;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+.settings-item input[type="range"] {
+  width: 100%;
+  accent-color: var(--cyan);
+}
+.settings-item input[type="number"] {
+  background: #050a10;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px 10px;
+  color: var(--cyan);
+  font-family: 'Orbitron', monospace;
+  font-size: 14px;
+  width: 100px;
+  outline: none;
+}
+.range-val {
+  font-family: 'Orbitron', monospace;
+  font-size: 18px;
+  color: var(--cyan);
+  text-align: center;
+  margin-top: 6px;
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ══ HEADER ══ -->
+  <div class="header">
+    <div class="header-top">
+      <div>
+        <div class="app-title">AQUA CONTROL <span class="demo-badge">DÉMO</span></div>
+        <div class="app-sub">Supervision Bluetooth · Arduino Uno</div>
+      </div>
+      <div class="bt-status disconnected" id="btBtn" onclick="toggleBT()">
+        <div class="bt-dot pulse" id="btDot"></div>
+        <span id="btLabel">HC-05</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PAGE DASHBOARD ══ -->
+  <div class="page active" id="page-dash">
+
+    <!-- Alerte -->
+    <div class="alert-banner" id="alertBanner">
+      <span id="alertIcon">⚠️</span>
+      <span id="alertText">Température trop élevée !</span>
+    </div>
+
+    <!-- Température hero -->
+    <div class="temp-hero">
+      <div class="temp-label">TEMPÉRATURE MESURÉE</div>
+      <div class="temp-value" id="tempVal">--<span class="temp-unit">°C</span></div>
+      <div class="thermo-bar">
+        <div class="thermo-fill" id="thermoFill" style="width:0%"></div>
+      </div>
+      <div class="temp-consigne">
+        Consigne : <span class="consigne-val" id="consigneDisp">35.0°C</span>
+        &nbsp;|&nbsp; Hystérésis : ±0.5°C
+      </div>
+    </div>
+
+    <!-- États -->
+    <div class="states-grid">
+      <div class="state-card" id="cardChauffe">
+        <div class="state-badge" id="badgeChauffe"></div>
+        <div class="state-icon">🔥</div>
+        <div class="state-name">Chauffage</div>
+        <div class="state-val" id="valChauffe">—</div>
+      </div>
+      <div class="state-card" id="cardPompe">
+        <div class="state-badge" id="badgePompe"></div>
+        <div class="state-icon">💧</div>
+        <div class="state-name">Pompe</div>
+        <div class="state-val" id="valPompe">—</div>
+      </div>
+      <div class="state-card" id="cardVanne">
+        <div class="state-badge" id="badgeVanne"></div>
+        <div class="state-icon">🚰</div>
+        <div class="state-name">Électrovanne</div>
+        <div class="state-val" id="valVanne">—</div>
+      </div>
+      <div class="state-card" id="cardNiveau">
+        <div class="state-badge" id="badgeNiveau"></div>
+        <div class="state-icon">📊</div>
+        <div class="state-name">Niveau eau</div>
+        <div class="state-val" id="valNiveau">—</div>
+      </div>
+    </div>
+
+    <!-- Graphique -->
+    <div class="chart-wrap">
+      <div class="chart-header">
+        <div class="chart-title">HISTORIQUE TEMPÉRATURE</div>
+        <div class="chart-legend" id="chartPoints">0 pts</div>
+      </div>
+      <canvas id="tempChart" height="140"></canvas>
+    </div>
+
+  </div>
+
+  <!-- ══ PAGE COMMANDES ══ -->
+  <div class="page" id="page-cmd">
+    <br>
+    <div class="section-title">Contrôle Chauffage</div>
+    <div class="cmd-grid">
+      <button class="cmd-btn btn-on"  onclick="sendCmd('C')">
+        <span class="btn-icon">🔥</span>Chauffage ON
+      </button>
+      <button class="cmd-btn btn-off" onclick="sendCmd('c')">
+        <span class="btn-icon">❄️</span>Chauffage OFF
+      </button>
+    </div>
+
+    <div class="section-title">Contrôle Pompe</div>
+    <div class="cmd-grid">
+      <button class="cmd-btn btn-on"  onclick="sendCmd('P')">
+        <span class="btn-icon">💧</span>Pompe ON
+      </button>
+      <button class="cmd-btn btn-off" onclick="sendCmd('p')">
+        <span class="btn-icon">🚫</span>Pompe OFF
+      </button>
+    </div>
+
+    <div class="section-title">Contrôle Électrovanne</div>
+    <div class="cmd-grid">
+      <button class="cmd-btn btn-open" onclick="sendCmd('V')">
+        <span class="btn-icon">🚰</span>Vanne OUVRIR
+      </button>
+      <button class="cmd-btn btn-close" onclick="sendCmd('v')">
+        <span class="btn-icon">🔒</span>Vanne FERMER
+      </button>
+    </div>
+
+    <div class="section-title">Actions</div>
+    <div class="cmd-grid">
+      <button class="cmd-btn" onclick="sendCmd('S')" style="border-color:var(--cyan);color:var(--cyan)">
+        <span class="btn-icon">📡</span>Demander état
+      </button>
+      <button class="cmd-btn" onclick="clearLog()" style="border-color:var(--text-dim);color:var(--text-dim)">
+        <span class="btn-icon">🗑️</span>Effacer log
+      </button>
+    </div>
+  </div>
+
+  <!-- ══ PAGE TERMINAL ══ -->
+  <div class="page" id="page-term">
+    <br>
+    <div class="section-title">Terminal Série Bluetooth</div>
+    <div class="log-wrap">
+      <div class="log-box" id="logBox">
+        <p class="log-entry info">// Terminal Bluetooth prêt</p>
+        <p class="log-entry info">// Mode DÉMO activé — données simulées</p>
+        <p class="log-entry info">// Connecter HC-05 pour données réelles</p>
+      </div>
+      <div class="manual-input">
+        <input type="text" id="manualCmd" placeholder="Envoyer commande..." maxlength="10"/>
+        <button onclick="sendManual()">ENVOYER</button>
+      </div>
+    </div>
+
+    <div class="section-title">Format des données reçues</div>
+    <div class="log-wrap">
+      <div class="log-box" style="height:auto;color:var(--cyan)">
+        <p class="log-entry">T:25.0;NIV:1;CH:0;PMP:0;VAN:0;ERR:0</p>
+        <br>
+        <p class="log-entry" style="color:var(--text-dim)">T   = Température (°C)</p>
+        <p class="log-entry" style="color:var(--text-dim)">NIV = 0=BAS · 1=OK · 2=HAUT</p>
+        <p class="log-entry" style="color:var(--text-dim)">CH  = Chauffage 0/1</p>
+        <p class="log-entry" style="color:var(--text-dim)">PMP = Pompe 0/1</p>
+        <p class="log-entry" style="color:var(--text-dim)">VAN = Vanne 0/1</p>
+        <p class="log-entry" style="color:var(--text-dim)">ERR = Erreur sonde 0/1</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ PAGE PARAMÈTRES ══ -->
+  <div class="page" id="page-settings">
+    <br>
+    <div class="section-title">Paramètres Système</div>
+
+    <div class="settings-item">
+      <div class="settings-label">CONSIGNE TEMPÉRATURE (°C)</div>
+      <input type="range" min="20" max="80" value="35" step="0.5"
+             oninput="updateConsigne(this.value)"/>
+      <div class="range-val" id="consigneVal">35.0 °C</div>
+    </div>
+
+    <div class="settings-item">
+      <div class="settings-label">INTERVALLE AFFICHAGE</div>
+      <input type="range" min="500" max="5000" value="1000" step="500"
+             oninput="document.getElementById('intervalVal').textContent=this.value+'ms';DEMO_INTERVAL=parseInt(this.value)"/>
+      <div class="range-val" id="intervalVal">1000ms</div>
+    </div>
+
+    <div class="settings-item">
+      <div class="settings-label">POINTS GRAPHIQUE</div>
+      <input type="range" min="10" max="60" value="30" step="5"
+             oninput="document.getElementById('pointsVal').textContent=this.value;MAX_POINTS=parseInt(this.value)"/>
+      <div class="range-val" id="pointsVal">30</div>
+    </div>
+
+    <div class="section-title">À propos</div>
+    <div class="settings-item">
+      <div style="font-size:12px;color:var(--text-dim);line-height:1.8">
+        <div>Application : <span style="color:var(--cyan)">AQUA CONTROL v1.0</span></div>
+        <div>Protocole : <span style="color:var(--cyan)">Bluetooth HC-05 · 9600 baud</span></div>
+        <div>Compatible : <span style="color:var(--cyan)">Android + navigateur</span></div>
+        <div>Matériel : <span style="color:var(--cyan)">Arduino Uno · DS18B20</span></div>
+        <div style="margin-top:8px;color:var(--text-dim);font-size:11px">
+          Pour utiliser avec un vrai HC-05 :<br>
+          Ouvrir dans navigateur Chrome Android<br>
+          → Menu ⋮ → Ajouter à l'écran d'accueil
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══ BOTTOM NAV ══ -->
+  <div class="bottom-nav">
+    <button class="nav-tab active" onclick="showPage('dash',this)">
+      <span class="nav-icon">📊</span>Dashboard
+    </button>
+    <button class="nav-tab" onclick="showPage('cmd',this)">
+      <span class="nav-icon">🎮</span>Commandes
+    </button>
+    <button class="nav-tab" onclick="showPage('term',this)">
+      <span class="nav-icon">💻</span>Terminal
+    </button>
+    <button class="nav-tab" onclick="showPage('settings',this)">
+      <span class="nav-icon">⚙️</span>Réglages
+    </button>
+  </div>
+
+</div>
+
+<script>
+// ══════════════════════════════════════════════
+//  ÉTAT APPLICATION
+// ══════════════════════════════════════════════
+let btConnected   = false;
+let T_CONSIGNE    = 35.0;
+let MAX_POINTS    = 30;
+let DEMO_INTERVAL = 1000;
+let tempHistory   = [];
+let timeHistory   = [];
+let demoTimer     = null;
+let demoT         = 24.0;
+let demoTrend     = 1;
+
+// ══════════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════════
+function showPage(id, tab) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  tab.classList.add('active');
+}
+
+// ══════════════════════════════════════════════
+//  BLUETOOTH (simulation + Web Bluetooth API)
+// ══════════════════════════════════════════════
+function toggleBT() {
+  if (!btConnected) {
+    // Tentative connexion Web Bluetooth (si supporté)
+    if (navigator.bluetooth) {
+      connectBluetooth();
+    } else {
+      // Mode démo
+      startDemo();
+    }
+  } else {
+    disconnectBT();
+  }
+}
+
+async function connectBluetooth() {
+  try {
+    addLog('Recherche HC-05...', 'info');
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ name: 'HC-05' }, { name: 'HC-06' }],
+      optionalServices: ['00001101-0000-1000-8000-00805f9b34fb']
+    });
+    addLog('Appareil trouvé : ' + device.name, 'info');
+    setBTConnected(true);
+  } catch(e) {
+    addLog('BT non dispo → mode DÉMO', 'cmd');
+    startDemo();
+  }
+}
+
+function startDemo() {
+  setBTConnected(true, true);
+  addLog('Mode DÉMO activé', 'cmd');
+  demoTimer = setInterval(generateDemoData, DEMO_INTERVAL);
+}
+
+function disconnectBT() {
+  btConnected = false;
+  if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
+  document.getElementById('btBtn').className = 'bt-status disconnected';
+  document.getElementById('btDot').className = 'bt-dot pulse';
+  document.getElementById('btLabel').textContent = 'HC-05';
+  addLog('Déconnecté', 'err');
+  resetUI();
+}
+
+function setBTConnected(val, demo=false) {
+  btConnected = val;
+  const btn = document.getElementById('btBtn');
+  btn.className = 'bt-status connected';
+  document.getElementById('btDot').className = 'bt-dot';
+  document.getElementById('btLabel').textContent = demo ? 'DÉMO' : 'HC-05';
+}
+
+// ══════════════════════════════════════════════
+//  GÉNÉRATION DONNÉES DÉMO
+// ══════════════════════════════════════════════
+function generateDemoData() {
+  // Simulation température montante/descendante
+  demoT += demoTrend * (0.2 + Math.random() * 0.3);
+  if (demoT >= 40) demoTrend = -1;
+  if (demoT <= 22) demoTrend = 1;
+
+  const niveau = demoT < 25 ? 0 : demoT > 38 ? 2 : 1;
+  const ch  = demoT < (T_CONSIGNE - 0.5) ? 1 : 0;
+  const pmp = niveau === 0 ? 1 : 0;
+  const van = Math.random() > 0.7 ? 1 : 0;
+
+  const data = {
+    T:   demoT.toFixed(1),
+    NIV: niveau,
+    CH:  ch,
+    PMP: pmp,
+    VAN: van,
+    ERR: 0
+  };
+
+  const raw = `T:${data.T};NIV:${data.NIV};CH:${data.CH};PMP:${data.PMP};VAN:${data.VAN};ERR:${data.ERR}`;
+  addLog(raw);
+  updateUI(data);
+}
+
+// ══════════════════════════════════════════════
+//  MISE À JOUR INTERFACE
+// ══════════════════════════════════════════════
+function updateUI(d) {
+  const t = parseFloat(d.T);
+
+  // Température
+  const el = document.getElementById('tempVal');
+  el.innerHTML = isNaN(t) ? '--<span class="temp-unit">°C</span>'
+               : `${t.toFixed(1)}<span class="temp-unit">°C</span>`;
+  el.className = 'temp-value' + (t > T_CONSIGNE + 2 ? ' hot' : t >= T_CONSIGNE - 1 ? ' ok' : '');
+
+  // Barre thermomètre (0°C=0%, 60°C=100%)
+  const pct = Math.min(100, Math.max(0, (t / 60) * 100));
+  const fill = document.getElementById('thermoFill');
+  fill.style.width = pct + '%';
+  fill.style.background = t > 45 ? 'linear-gradient(90deg,#ff6b00,#ff2244)'
+                        : t > 35 ? 'linear-gradient(90deg,#ffcc00,#ff6b00)'
+                        : 'linear-gradient(90deg,#00aaff,#00e5ff)';
+
+  // Alerte
+  showAlert(t);
+
+  // Chauffage
+  setStateCard('Chauffe', d.CH==1, d.CH==1?'ON':'OFF', d.CH==1?'active-orange':'', d.CH==1?'on-orange':'');
+
+  // Pompe
+  setStateCard('Pompe', d.PMP==1, d.PMP==1?'ON':'OFF', d.PMP==1?'active-blue':'', d.PMP==1?'on-blue':'');
+
+  // Vanne
+  setStateCard('Vanne', d.VAN==1, d.VAN==1?'OUVERTE':'FERMÉE', d.VAN==1?'active-blue':'', d.VAN==1?'on-blue':'');
+
+  // Niveau
+  const noms = ['BAS','OK','HAUT'];
+  const nclr = ['active-red','active-green','active-orange'];
+  const bclr = ['on-red','on-green','on-orange'];
+  const niv = parseInt(d.NIV) || 0;
+  setStateCard('Niveau', true, noms[niv]||'--', nclr[niv]||'', bclr[niv]||'');
+
+  // Graphique
+  const now = new Date();
+  const label = now.getHours()+':'+String(now.getMinutes()).padStart(2,'0')+':'+String(now.getSeconds()).padStart(2,'0');
+  tempHistory.push(t);
+  timeHistory.push(label);
+  if (tempHistory.length > MAX_POINTS) { tempHistory.shift(); timeHistory.shift(); }
+  drawChart();
+  document.getElementById('chartPoints').textContent = tempHistory.length + ' pts';
+}
+
+function setStateCard(name, active, label, cardClass, badgeClass) {
+  const card  = document.getElementById('card'+name);
+  const badge = document.getElementById('badge'+name);
+  const val   = document.getElementById('val'+name);
+  // Reset classes
+  card.className = 'state-card ' + (active && cardClass ? cardClass : '');
+  badge.className = 'state-badge ' + (active && badgeClass ? badgeClass : '');
+  val.textContent = label;
+  val.style.color = active && cardClass ? '' : 'var(--text-dim)';
+}
+
+function showAlert(t) {
+  const banner = document.getElementById('alertBanner');
+  if (t > 50) {
+    banner.className = 'alert-banner danger show';
+    document.getElementById('alertText').textContent = `⚠ Température critique : ${t.toFixed(1)}°C !`;
+  } else if (t > T_CONSIGNE + 3) {
+    banner.className = 'alert-banner warn show';
+    document.getElementById('alertText').textContent = `Température élevée : ${t.toFixed(1)}°C`;
+  } else {
+    banner.className = 'alert-banner';
+  }
+}
+
+function resetUI() {
+  ['Chauffe','Pompe','Vanne','Niveau'].forEach(n => {
+    setStateCard(n, false, '—', '', '');
+  });
+  document.getElementById('tempVal').innerHTML = '--<span class="temp-unit">°C</span>';
+  document.getElementById('thermoFill').style.width = '0%';
+}
+
+// ══════════════════════════════════════════════
+//  GRAPHIQUE CANVAS
+// ══════════════════════════════════════════════
+function drawChart() {
+  const canvas = document.getElementById('tempChart');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth;
+  const H = 140;
+  canvas.width = W * window.devicePixelRatio;
+  canvas.height = H * window.devicePixelRatio;
+  ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+  ctx.clearRect(0, 0, W, H);
+
+  if (tempHistory.length < 2) return;
+
+  const pad = { top:10, right:10, bottom:20, left:30 };
+  const cW = W - pad.left - pad.right;
+  const cH = H - pad.top - pad.bottom;
+
+  const minT = Math.min(...tempHistory) - 2;
+  const maxT = Math.max(...tempHistory) + 2;
+
+  const xScale = i => pad.left + (i / (tempHistory.length - 1)) * cW;
+  const yScale = v => pad.top + cH - ((v - minT) / (maxT - minT)) * cH;
+
+  // Grille
+  ctx.strokeStyle = 'rgba(26,42,74,0.8)';
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const y = pad.top + (i / 4) * cH;
+    ctx.beginPath(); ctx.moveTo(pad.left, y); ctx.lineTo(pad.left + cW, y); ctx.stroke();
+    const val = maxT - (i / 4) * (maxT - minT);
+    ctx.fillStyle = '#4a6080';
+    ctx.font = '8px Orbitron';
+    ctx.textAlign = 'right';
+    ctx.fillText(val.toFixed(0) + '°', pad.left - 4, y + 3);
+  }
+
+  // Ligne consigne
+  const cy = yScale(T_CONSIGNE);
+  ctx.strokeStyle = 'rgba(255,204,0,0.4)';
+  ctx.setLineDash([4, 4]);
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(pad.left, cy); ctx.lineTo(pad.left + cW, cy); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = 'rgba(255,204,0,0.6)';
+  ctx.font = '8px Orbitron';
+  ctx.textAlign = 'left';
+  ctx.fillText('Consigne', pad.left + 4, cy - 3);
+
+  // Aire sous courbe
+  const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + cH);
+  grad.addColorStop(0, 'rgba(0,229,255,0.25)');
+  grad.addColorStop(1, 'rgba(0,229,255,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(xScale(0), yScale(tempHistory[0]));
+  tempHistory.forEach((v, i) => ctx.lineTo(xScale(i), yScale(v)));
+  ctx.lineTo(xScale(tempHistory.length - 1), pad.top + cH);
+  ctx.lineTo(xScale(0), pad.top + cH);
+  ctx.closePath();
+  ctx.fill();
+
+  // Courbe principale
+  ctx.strokeStyle = '#00e5ff';
+  ctx.lineWidth = 2;
+  ctx.lineJoin = 'round';
+  ctx.shadowBlur = 6;
+  ctx.shadowColor = '#00e5ff';
+  ctx.beginPath();
+  tempHistory.forEach((v, i) => {
+    i === 0 ? ctx.moveTo(xScale(i), yScale(v)) : ctx.lineTo(xScale(i), yScale(v));
+  });
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+
+  // Dernier point
+  const lx = xScale(tempHistory.length - 1);
+  const ly = yScale(tempHistory[tempHistory.length - 1]);
+  ctx.fillStyle = '#00e5ff';
+  ctx.beginPath(); ctx.arc(lx, ly, 4, 0, Math.PI * 2); ctx.fill();
+}
+
+// ══════════════════════════════════════════════
+//  COMMANDES
+// ══════════════════════════════════════════════
+function sendCmd(cmd) {
+  const labels = {
+    'C':'Chauffe ON','c':'Chauffe OFF',
+    'P':'Pompe ON',  'p':'Pompe OFF',
+    'V':'Vanne OUVRIR','v':'Vanne FERMER',
+    'S':'Demande état'
+  };
+  addLog('→ CMD: ' + (labels[cmd] || cmd), 'cmd');
+  if (!btConnected) {
+    addLog('⚠ Non connecté — mode démo', 'err');
+    return;
+  }
+  // Ici brancher l'envoi BT réel
+  // btCharacteristic.writeValue(new TextEncoder().encode(cmd));
+}
+
+function sendManual() {
+  const cmd = document.getElementById('manualCmd').value.trim();
+  if (!cmd) return;
+  addLog('→ ' + cmd, 'cmd');
+  document.getElementById('manualCmd').value = '';
+}
+
+// ══════════════════════════════════════════════
+//  LOG
+// ══════════════════════════════════════════════
+function addLog(msg, type='') {
+  const box = document.getElementById('logBox');
+  const p = document.createElement('p');
+  p.className = 'log-entry ' + type;
+  const now = new Date();
+  const ts = String(now.getHours()).padStart(2,'0') + ':'
+           + String(now.getMinutes()).padStart(2,'0') + ':'
+           + String(now.getSeconds()).padStart(2,'0');
+  p.textContent = '[' + ts + '] ' + msg;
+  box.appendChild(p);
+  // Garder 100 lignes max
+  while (box.children.length > 100) box.removeChild(box.firstChild);
+  box.scrollTop = box.scrollHeight;
+}
+
+function clearLog() {
+  document.getElementById('logBox').innerHTML = '<p class="log-entry info">// Log effacé</p>';
+}
+
+// ══════════════════════════════════════════════
+//  PARAMÈTRES
+// ══════════════════════════════════════════════
+function updateConsigne(val) {
+  T_CONSIGNE = parseFloat(val);
+  document.getElementById('consigneVal').textContent = val + ' °C';
+  document.getElementById('consigneDisp').textContent = val + '°C';
+}
+
+// ══════════════════════════════════════════════
+//  DÉMARRAGE AUTO DÉMO
+// ══════════════════════════════════════════════
+window.addEventListener('load', () => {
+  setTimeout(() => {
+    addLog('Appuyez sur HC-05 pour connecter', 'info');
+    addLog('Démo auto dans 2s...', 'info');
+    setTimeout(() => { startDemo(); }, 2000);
+  }, 500);
+});
+
+window.addEventListener('resize', drawChart);
+</script>
+</body>
+</html>
